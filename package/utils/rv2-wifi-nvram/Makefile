@@ -3,7 +3,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=rv2-wifi-nvram
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 PKG_LICENSE:=GPL-2.0-only
 
 include $(INCLUDE_DIR)/package.mk
@@ -20,7 +20,7 @@ define Package/rv2-wifi-nvram/description
   brcmfmac needs a board NVRAM file for the AP6256 SDIO module and will not
   bring up the radio without it. Orange Pi publishes that file without a
   redistribution licence, so it is not shipped in the image. On the first
-  WAN ifup this downloads it from Orange Pi's own GitHub repository at a
+  ifup of an interface with a default route (internet), this downloads it from Orange Pi's own GitHub repository at a
   pinned commit, checks its sha256, installs it and probes the WiFi.
   It is kept across sysupgrade.
 endef

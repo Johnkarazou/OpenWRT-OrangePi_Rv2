@@ -47,7 +47,7 @@ The file is kept across sysupgrades, so this happens only once. Logs:
   from Raspberry Pi's firmware-nonfree (Synaptics redistribution licence).
 - **Wi-Fi NVRAM:** the board file from Orange Pi has no redistribution licence,
   so it is not in the image. `rv2-wifi-nvram` downloads it from Orange Pi's
-  GitHub (pinned commit, sha256 checked) on the first WAN ifup and brings the
+  GitHub (pinned commit, sha256 checked) as soon as the router has internet (any interface with a default route, whatever its name) and brings the
   radio up. Then configure it under Network → Wireless.
 - **Updates:** LuCI Attended Sysupgrade is patched
   (`patches/luci/`) to check this repo's GitHub Releases, considering only

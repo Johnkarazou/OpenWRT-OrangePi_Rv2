@@ -1,5 +1,9 @@
-# Fetch the Orange Pi RV2 WiFi NVRAM once the router has internet.
+# Fetch the Orange Pi RV2 WiFi NVRAM once the router has internet: on the
+# ifup of any interface that carries a default route, whatever its name
+# (wan, a PPPoE interface named after the ISP, wwan, ...).
 [ "$ACTION" = ifup ] || exit 0
-case "$INTERFACE" in wan|wan6|wwan) ;; *) exit 0 ;; esac
 [ -f /lib/firmware/brcm/brcmfmac43456-sdio.xunlong,orangepi-rv2.txt ] && exit 0
+ubus call "network.interface.$INTERFACE" status 2>/dev/null |
+	jsonfilter -e '@.route[@.target="0.0.0.0"].target' -e '@.route[@.target="::"].target' 2>/dev/null |
+	grep -q . || exit 0
 /usr/libexec/rv2-wifi-nvram >/dev/null 2>&1 &

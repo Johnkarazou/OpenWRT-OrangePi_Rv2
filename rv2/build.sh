@@ -5,6 +5,9 @@
 # The sdcard image is renamed to *-erofs-sdcard-<size-label>.img.gz.
 # FULLSIZE-autoresize adds rv2-resize-rootfs. For a release use
 # rv2/build-release.sh.
+# RV2_ALL_PACKAGES=1 also builds every package and kernel module as an
+# installable package for the feeds (CONFIG_ALL*, failed packages are
+# skipped with IGNORE_ERRORS=m); the image contents do not change.
 # Run rv2/prepare.sh first. Refuses to build with a files/ overlay present
 # (public images must not carry anyone's personal configuration).
 
@@ -23,6 +26,7 @@ version="$(rv2_version)"
 	cat "$defconfig"; echo; rv2_version_config
 	echo "CONFIG_TARGET_ROOTFS_PARTSIZE=$mib"
 	[ "$size" = FULLSIZE-autoresize ] && echo "CONFIG_PACKAGE_rv2-resize-rootfs=y"
+	[ "${RV2_ALL_PACKAGES:-0}" = 1 ] && printf '%s\n' CONFIG_ALL=y CONFIG_ALL_KMODS=y CONFIG_ALL_NONSHARED=y
 	true
 } > .config
 make defconfig >/dev/null
@@ -32,8 +36,15 @@ make defconfig >/dev/null
 [ "$(rv2_config_value CONFIG_TARGET_ROOTFS_PARTSIZE)" = "$mib" ] || die ".config ROOTFS_PARTSIZE is not $mib after defconfig"
 ok "config: $profile, $size (rootfs $mib MiB), $version"
 
-make -j"$jobs" download
-make -j"$jobs" world
+if [ "${RV2_ALL_PACKAGES:-0}" = 1 ]; then
+	[ "$(rv2_config_value CONFIG_ALL)" = y ] || die "CONFIG_ALL did not stick after defconfig"
+	ok "all packages: on"
+	make -j"$jobs" download IGNORE_ERRORS=m
+	make -j"$jobs" world IGNORE_ERRORS=m
+else
+	make -j"$jobs" download
+	make -j"$jobs" world
+fi
 
 rev="$(rv2_build_rev)"
 src="$RV2_BIN/openwrt-$version-$rev-spacemit-k1-generic-erofs-sdcard.img.gz"

@@ -152,6 +152,9 @@ EOF
 		echo "  --  no ~/.config/rv2/private-words: personal-data scan skipped" >&2
 	fi
 
+	[ -s "$R/lib/apk/db/installed" ] || die "$variant: no /lib/apk/db/installed in the image"
+	sed -n 's/^P://p' "$R/lib/apk/db/installed" | sort > "$work/pkgs-$variant"
+
 	sizes="$(tr '\n' ' ' < "$work/sizes")"
 	[ "$sizes" = "bootfs 128 rootfs $mib " ] || die "$variant: GPT has '$sizes', expected bootfs 128 rootfs $mib MiB"
 	ok "GPT: bootfs 128 MiB, rootfs $mib MiB"
@@ -171,6 +174,24 @@ trap 'rm -rf "$work"' EXIT
 for e in $RV2_SIZES; do
 	check_image "${e%%:*}"
 done
+
+# every image must hold the same packages (the default size is built with
+# every package for the feeds; none of them may end up in its image)
+ref="$work/pkgs-rootfs-512mb"
+for e in $RV2_SIZES; do
+	v="${e%%:*}"
+	if [ "$v" = FULLSIZE-autoresize ]; then
+		extra="$(comm -13 "$ref" "$work/pkgs-$v" | tr '\n' ' ')"
+		missing="$(comm -23 "$ref" "$work/pkgs-$v" | tr '\n' ' ')"
+		[ -z "$missing" ] || die "$v image misses packages: $missing"
+		for x in $extra; do
+			case "$x" in rv2-resize-rootfs|sfdisk|libfdisk*|libncursesw*|terminfo) ;; *) die "$v image has unexpected package $x" ;; esac
+		done
+	else
+		cmp -s "$ref" "$work/pkgs-$v" || die "$v image packages differ from rootfs-512mb: $(diff "$ref" "$work/pkgs-$v" | grep '^[<>]' | head -5 | tr '\n' ' ')"
+	fi
+done
+ok "all images hold the same $(wc -l < "$ref") packages (FULLSIZE: + rv2-resize-rootfs, sfdisk and its libraries)"
 
 # 5. release notes
 grep -q -F "$version" RELEASE_NOTES.md || die "RELEASE_NOTES.md does not mention $version"

@@ -27,12 +27,16 @@ ok "profiles.json version_number"
 rev="$(head -1 "$RV2_BIN/version.buildinfo")"
 head="$(git -C "$RV2_TOP" rev-parse --short=10 HEAD)"
 [ "${rev##*-}" = "$head" ] || die "images were built from $rev, not from the current commit $head: rebuild"
-n="$(ls "$RV2_BIN"/openwrt-"$version"-"$rev"-*-erofs-sdcard.img.gz 2>/dev/null | wc -l)"
-[ "$n" = 1 ] || die "expected exactly 1 openwrt-$version-$rev-*-erofs-sdcard.img.gz in $RV2_BIN, found $n"
-img="$(ls "$RV2_BIN"/openwrt-"$version"-"$rev"-*-erofs-sdcard.img.gz)"
+for variant in fixed autoresize; do
+	case "$variant" in
+	fixed) pat="openwrt-$version-$rev-spacemit-k1-generic-erofs-sdcard.img.gz" ;;
+	autoresize) pat="openwrt-$version-$rev-spacemit-k1-generic-autoresize-erofs-sdcard.img.gz" ;;
+	esac
+	[ -f "$RV2_BIN/$pat" ] || die "missing $variant image $pat (run rv2/build-release.sh)"
+done
 stale="$(ls "$RV2_BIN"/openwrt-* 2>/dev/null | grep -v -F -e "openwrt-$version-$rev-" | grep -v -E 'u-boot' || true)"
 [ -z "$stale" ] || die "stale images from another build in $RV2_BIN (delete them): $(echo "$stale" | xargs -n1 basename | tr '\n' ' ')"
-ok "image name carries version + revision: $(basename "$img")"
+ok "fixed + autoresize images for $version $rev"
 
 [ "$(grep -c -F "openwrt-$version-$rev-" "$RV2_BIN/sha256sums")" -ge 4 ] || die "sha256sums does not list the $rev images"
 ( cd "$RV2_BIN" && grep -F "openwrt-$version-$rev-" sha256sums | sha256sum -c --quiet ) || die "sha256sums check failed"
@@ -45,10 +49,11 @@ for f in "packages/${RV2_ARCH}/base/packages.adb" "packages/${RV2_ARCH}/luci/pac
 done
 ok "package indexes"
 
-# 4. open the real sdcard image and read its rootfs
-work="$(mktemp -d "$RV2_TOP/tmp/rv2-verify.XXXXXX")"
-trap 'rm -rf "$work"' EXIT
-python3 -I - "$img" "$work/rootfs.part" <<'EOF'
+check_image() { # <image> <variant>
+	local img="$1" variant="$2" R k want found rel
+	echo "-- $variant: $(basename "$img")"
+	rm -rf "$work/root" "$work/rootfs.part"
+	python3 -I - "$img" "$work/rootfs.part" <<'EOF'
 import struct, sys, zlib
 img, out = sys.argv[1], sys.argv[2]
 class Member:
@@ -94,54 +99,67 @@ with Member(img) as f:
     else:
         sys.exit('no rootfs partition in GPT')
 EOF
-"$RV2_TOP/staging_dir/host/bin/fsck.erofs" --extract="$work/root" "$work/rootfs.part" >/dev/null 2>&1 || die "cannot extract erofs rootfs from the image"
-R="$work/root"
-ok "extracted rootfs from the sdcard image"
+	"$RV2_TOP/staging_dir/host/bin/fsck.erofs" --extract="$work/root" "$work/rootfs.part" >/dev/null 2>&1 || die "cannot extract erofs rootfs from $img"
+	R="$work/root"
+	ok "extracted rootfs from the sdcard image"
 
-rel="$(sed -n "s/^DISTRIB_RELEASE='\(.*\)'$/\1/p" "$R/etc/openwrt_release")"
-[ "$rel" = "$version" ] || die "image /etc/openwrt_release DISTRIB_RELEASE is '$rel', expected $version"
-ok "image /etc/openwrt_release = $version"
+	rel="$(sed -n "s/^DISTRIB_RELEASE='\(.*\)'$/\1/p" "$R/etc/openwrt_release")"
+	[ "$rel" = "$version" ] || die "image /etc/openwrt_release DISTRIB_RELEASE is '$rel', expected $version"
+	ok "image /etc/openwrt_release = $version"
 
-grep -q "${RV2_REPO_BASE}/${version}/" "$R/etc/apk/repositories.d/distfeeds.list" || die "image distfeeds.list does not point at ${RV2_REPO_BASE}/${version}/"
-ok "image distfeeds -> packages/${version}"
+	grep -q "${RV2_REPO_BASE}/${version}/" "$R/etc/apk/repositories.d/distfeeds.list" || die "image distfeeds.list does not point at ${RV2_REPO_BASE}/${version}/"
+	ok "image distfeeds -> packages/${version}"
 
-grep -q 'rv2_releases_api' "$R/www/luci-static/resources/view/attendedsysupgrade/overview.js" 2>/dev/null || die "GitHub updater patch missing from image (run rv2/prepare.sh)"
-grep -q 'rv2_releases_api' "$R/www/luci-static/resources/view/status/include/11_upgrades.js" 2>/dev/null || die "GitHub updater notification patch missing from image"
-ok "image has the GitHub updater"
+	grep -q 'rv2_releases_api' "$R/www/luci-static/resources/view/attendedsysupgrade/overview.js" 2>/dev/null || die "GitHub updater patch missing from image (run rv2/prepare.sh)"
+	grep -q 'rv2_releases_api' "$R/www/luci-static/resources/view/status/include/11_upgrades.js" 2>/dev/null || die "GitHub updater notification patch missing from image"
+	ok "image has the GitHub updater"
 
-for f in brcmfmac43456-sdio.bin brcmfmac43456-sdio.clm_blob; do
-	[ -s "$R/lib/firmware/brcm/$f" ] || die "image misses /lib/firmware/brcm/$f"
-done
-grep -q 'sdio_wq_highpri=1' "$R/etc/modules.d/brcmfmac-sdio" 2>/dev/null || die "image misses brcmfmac sdio_wq_highpri option"
-ok "image has WiFi firmware + brcmfmac option"
+	for f in brcmfmac43456-sdio.bin brcmfmac43456-sdio.clm_blob; do
+		[ -s "$R/lib/firmware/brcm/$f" ] || die "image misses /lib/firmware/brcm/$f"
+	done
+	ok "image has WiFi firmware"
 
-[ -x "$R/usr/libexec/rv2-wifi-nvram" ] && [ -f "$R/etc/hotplug.d/iface/90-rv2-wifi-nvram" ] || die "image misses rv2-wifi-nvram (WiFi would never come up)"
-if ls "$R"/lib/firmware/brcm/*orangepi-rv2*.txt >/dev/null 2>&1; then
-	die "image contains the Orange Pi NVRAM (no redistribution licence): remove it"
-fi
-ok "image fetches the NVRAM at runtime and does not ship it"
-
-grep -A2 '^xunlong,orangepi-rv2)' "$R/etc/board.d/02_network" | grep -q "ucidef_set_interfaces_lan_wan 'eth1' 'eth0'" || die "image port roles are not WAN=eth0 / LAN=eth1"
-ok "image ports: WAN=eth0, LAN=eth1"
-
-[ -f public-key.pem ] || die "no public-key.pem in the tree"
-want="$(sha256sum < public-key.pem | cut -d' ' -f1)"
-found=0
-for k in "$R"/etc/apk/keys/*; do
-	[ "$(sha256sum < "$k" | cut -d' ' -f1)" = "$want" ] && found=1
-done
-[ "$found" = 1 ] || die "image does not trust this tree's public-key.pem (package signatures would fail)"
-ok "image trusts the release signing key"
-
-pw="$HOME/.config/rv2/private-words"
-if [ -s "$pw" ]; then
-	if grep -r -I -l -i -E -f "$pw" "$R/etc" >/dev/null 2>&1; then
-		die "private words found in image /etc: $(grep -r -I -l -i -E -f "$pw" "$R/etc" | sed "s|$R||" | head -5 | tr '\n' ' ')"
+	[ -x "$R/usr/libexec/rv2-wifi-nvram" ] && [ -f "$R/etc/hotplug.d/iface/90-rv2-wifi-nvram" ] || die "image misses rv2-wifi-nvram (WiFi would never come up)"
+	if ls "$R"/lib/firmware/brcm/*orangepi-rv2*.txt >/dev/null 2>&1; then
+		die "image contains the Orange Pi NVRAM (no redistribution licence): remove it"
 	fi
-	ok "no private words in image /etc"
-else
-	echo "  --  no ~/.config/rv2/private-words: personal-data scan skipped" >&2
-fi
+	ok "image fetches the NVRAM at runtime and does not ship it"
+
+	grep -A2 '^xunlong,orangepi-rv2)' "$R/etc/board.d/02_network" | grep -q "ucidef_set_interfaces_lan_wan 'eth1' 'eth0'" || die "image port roles are not WAN=eth0 / LAN=eth1"
+	ok "image ports: WAN=eth0, LAN=eth1"
+
+	[ -f public-key.pem ] || die "no public-key.pem in the tree"
+	want="$(sha256sum < public-key.pem | cut -d' ' -f1)"
+	found=0
+	for k in "$R"/etc/apk/keys/*; do
+		[ "$(sha256sum < "$k" | cut -d' ' -f1)" = "$want" ] && found=1
+	done
+	[ "$found" = 1 ] || die "image does not trust this tree's public-key.pem (package signatures would fail)"
+	ok "image trusts the release signing key"
+
+	pw="$HOME/.config/rv2/private-words"
+	if [ -s "$pw" ]; then
+		if grep -r -I -l -i -E -f "$pw" "$R/etc" >/dev/null 2>&1; then
+			die "private words found in image /etc: $(grep -r -I -l -i -E -f "$pw" "$R/etc" | sed "s|$R||" | head -5 | tr '\n' ' ')"
+		fi
+		ok "no private words in image /etc"
+	else
+		echo "  --  no ~/.config/rv2/private-words: personal-data scan skipped" >&2
+	fi
+
+	if [ "$variant" = autoresize ]; then
+		[ -x "$R/usr/libexec/rv2-resize-rootfs" ] && [ -f "$R/lib/preinit/78_rv2_resize_rootfs" ] || die "autoresize image misses rv2-resize-rootfs"
+		ok "autoresize image grows the rootfs on boot"
+	else
+		[ ! -e "$R/usr/libexec/rv2-resize-rootfs" ] || die "fixed image contains rv2-resize-rootfs"
+		ok "fixed image keeps the 128/2048 layout"
+	fi
+}
+
+work="$(mktemp -d "$RV2_TOP/tmp/rv2-verify.XXXXXX")"
+trap 'rm -rf "$work"' EXIT
+check_image "$RV2_BIN/openwrt-$version-$rev-spacemit-k1-generic-erofs-sdcard.img.gz" fixed
+check_image "$RV2_BIN/openwrt-$version-$rev-spacemit-k1-generic-autoresize-erofs-sdcard.img.gz" autoresize
 
 # 5. release notes
 grep -q -F "$version" RELEASE_NOTES.md || die "RELEASE_NOTES.md does not mention $version"

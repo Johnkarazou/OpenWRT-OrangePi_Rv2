@@ -64,9 +64,9 @@ echo "== 6/6 GitHub release"
 assets=()
 rev="$(rv2_build_rev)"
 while IFS= read -r f; do assets+=("$RV2_BIN/$f"); done < <(cd "$RV2_BIN" && ls openwrt-"$version"-"$rev"-*.img.gz openwrt-"$version"-"$rev"-*.itb 2>/dev/null)
-[ "${#assets[@]}" -eq 4 ] || die "expected 4 images (sdcard, emmc, other, initramfs) for $rev, found ${#assets[@]}"
+[ "${#assets[@]}" -eq 6 ] || die "expected 6 images (fixed: sdcard, emmc, other, initramfs; autoresize: sdcard, emmc) for $rev, found ${#assets[@]}"
 grep -F -e "openwrt-$version-$rev-" "$RV2_BIN/sha256sums" > "$RV2_TOP/tmp/sha256sums"
-[ "$(wc -l < "$RV2_TOP/tmp/sha256sums")" -ge 4 ] || die "sha256sums does not list the images"
+[ "$(wc -l < "$RV2_TOP/tmp/sha256sums")" -ge 6 ] || die "sha256sums does not list the images"
 flag=--prerelease; [ "$latest" = 1 ] && flag=--latest
 if [ "$dry" = 1 ]; then
 	echo "  DRY gh release create $version $flag with:"; printf '        %s\n' "${assets[@]##*/}" sha256sums

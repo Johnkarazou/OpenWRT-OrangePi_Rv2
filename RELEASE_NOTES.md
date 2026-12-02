@@ -22,6 +22,9 @@ tree with kernel 6.6. **This is a pre-release for testing.** The v1.0.x line
     internet. If the chip still does not appear, it reboots **once** (never
     more). Then go to **Network → Wireless**, set your network and enable it.
     The file is kept across sysupgrades. No internet on WAN = no Wi-Fi yet.
+*   **Settings are never lost silently on upgrade:**
+    if the settings backup would not fit on the new boot partition, the
+    upgrade stops before writing anything and tells you why.
 *   **GitHub-integrated Attended Sysupgrade:**
     The update check looks at this repository's releases and only offers
     releases of the same line (v2.x on this image), compared by version number.
@@ -32,13 +35,19 @@ tree with kernel 6.6. **This is a pre-release for testing.** The v1.0.x line
 *   **Different target than v1.0.x:** a v1.0.x sysupgrade image does not fit
     this firmware and vice versa. Moving between the two lines means flashing
     the SD card again (settings are not carried over).
-*   **No automatic root partition resize yet** (`ky-resize-rootfs` is not
-    ported to this target). The root partition stays 2048 MB.
 *   **Packages:** installable from this repository's feed for v2.0.0
     (`apk update && apk add <package>`).
 
 ### 📦 Which Image Should I Download?
 
+#### 1. Fixed vs Autoresize
+*   **Fixed (`*-generic-erofs-sdcard.img.gz`):** boot 128 MB + root 2048 MB,
+    the rest of the card stays untouched.
+*   **Autoresize (`*-generic-autoresize-erofs-sdcard.img.gz`):** on boot the
+    root partition grows to fill the **entire card** (anything on the card
+    after the image is consumed).
+
+#### 2. Image type
 *   **`*-erofs-sdcard.img.gz`:** write it to an SD card (balenaEtcher, Rufus or
     `dd`). This is the one for most people.
 *   **`*-erofs-emmc.img.gz`:** for installing to the board's eMMC.

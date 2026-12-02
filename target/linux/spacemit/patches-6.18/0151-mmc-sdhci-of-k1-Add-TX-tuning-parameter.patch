@@ -1,0 +1,72 @@
+From eae43f4e3419f1f0a1266a93d40ab017854a7a29 Mon Sep 17 00:00:00 2001
+From: Long Wan <long.wan@linux.spacemit.com>
+Date: Wed, 25 Nov 2026 23:04:38 +0000
+Subject: [PATCH 151/159] mmc: sdhci-of-k1: Add TX tuning parameter
+
+Instead of setting the TX delay code via hardcoded parameter, configuring
+it via device tree property, which make it able to adapt according to
+board specific tuning requirement.
+
+Signed-off-by: Long Wan <long.wan@linux.spacemit.com>
+Signed-off-by: Yixun Lan <dlan@kernel.org>
+---
+ drivers/mmc/host/sdhci-of-k1.c | 21 +++++++++++++++++++--
+ 1 file changed, 19 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/mmc/host/sdhci-of-k1.c b/drivers/mmc/host/sdhci-of-k1.c
+index bbad58c..5db2d7f 100644
+--- a/drivers/mmc/host/sdhci-of-k1.c
++++ b/drivers/mmc/host/sdhci-of-k1.c
+@@ -97,6 +97,7 @@ struct spacemit_sdhci_host {
+ 	struct pinctrl *pinctrl;
+ 	struct pinctrl_state *pinctrl_default;
+ 	struct pinctrl_state *pinctrl_uhs;
++	u8 tx_delaycode;
+ };
+ 
+ /* All helper functions will update clr/set while preserve rest bits */
+@@ -278,12 +279,15 @@ static int spacemit_sdhci_execute_tuning(struct sdhci_host *host, u32 opcode)
+ 		return 0;
+ 
+ 	if (mmc->caps2 & MMC_CAP2_NO_MMC) {
++		struct spacemit_sdhci_host *sdhst;
++
++		sdhst = sdhci_pltfm_priv(sdhci_priv(host));
+ 		spacemit_sdhci_set_tx_dline_reg(host, SPACEMIT_TX_TUNING_DLINE_REG);
+-		spacemit_sdhci_set_tx_delay(host, SPACEMIT_TX_TUNING_DELAYCODE);
++		spacemit_sdhci_set_tx_delay(host, sdhst->tx_delaycode);
+ 		spacemit_sdhci_tx_tuning_prepare(host);
+ 
+ 		dev_dbg(mmc_dev(host->mmc), "TX tuning: dline_reg=%d, delaycode=%d\n",
+-			SPACEMIT_TX_TUNING_DLINE_REG, SPACEMIT_TX_TUNING_DELAYCODE);
++			SPACEMIT_TX_TUNING_DLINE_REG, sdhst->tx_delaycode);
+ 	}
+ 
+ 	spacemit_sdhci_prepare_tuning(host);
+@@ -491,6 +495,17 @@ static inline void spacemit_sdhci_get_pins(struct device *dev,
+ 		sdhst->pinctrl_default, sdhst->pinctrl_uhs);
+ }
+ 
++static void spacemit_sdhci_get_tuning_params(struct device *dev,
++					     struct sdhci_pltfm_host *pltfm_host)
++{
++	struct spacemit_sdhci_host *sdhst = sdhci_pltfm_priv(pltfm_host);
++
++	sdhst->tx_delaycode = SPACEMIT_TX_TUNING_DELAYCODE;
++
++	/* Override if valid from DT property */
++	device_property_read_u8(dev, "spacemit,tx-delay", &sdhst->tx_delaycode);
++}
++
+ static const struct sdhci_ops spacemit_sdhci_ops = {
+ 	.get_max_clock		= spacemit_sdhci_clk_get_max_clock,
+ 	.reset			= spacemit_sdhci_reset,
+@@ -551,6 +566,8 @@ static int spacemit_sdhci_probe(struct platform_device *pdev)
+ 
+ 	spacemit_sdhci_get_pins(dev, pltfm_host);
+ 
++	spacemit_sdhci_get_tuning_params(dev, pltfm_host);
++
+ 	host->mmc_host_ops.start_signal_voltage_switch = spacemit_sdhci_start_signal_voltage_switch;
+ 
+ 	ret = spacemit_sdhci_get_clocks(dev, pltfm_host);

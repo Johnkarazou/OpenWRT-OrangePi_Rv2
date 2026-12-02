@@ -1,0 +1,32 @@
+From 1a3aa22e3afbbf69fe5cc4012b9c66964fadc009 Mon Sep 17 00:00:00 2001
+From: Yixun Lan <dlan@kernel.org>
+Date: Tue, 1 Dec 2026 10:54:41 +0000
+Subject: [PATCH 153/159] mmc: sdhci-of-k1: Handle clock probe deferral
+
+Propagate the error code when clock subsystem isn't ready, so
+it will fallback to proper probe deferral mechanism.
+
+Fixes: e5502d15b0f3 ("mmc: sdhci-of-k1: add support for SpacemiT K1 SoC")
+Signed-off-by: Yixun Lan <dlan@kernel.org>
+---
+ drivers/mmc/host/sdhci-of-k1.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/mmc/host/sdhci-of-k1.c b/drivers/mmc/host/sdhci-of-k1.c
+index 24ba6b1..6e882cb 100644
+--- a/drivers/mmc/host/sdhci-of-k1.c
++++ b/drivers/mmc/host/sdhci-of-k1.c
+@@ -449,11 +449,11 @@ static inline int spacemit_sdhci_get_clocks(struct device *dev,
+ 
+ 	sdhst->clk_core = devm_clk_get_enabled(dev, "core");
+ 	if (IS_ERR(sdhst->clk_core))
+-		return -EINVAL;
++		return PTR_ERR(sdhst->clk_core);
+ 
+ 	sdhst->clk_io = devm_clk_get_enabled(dev, "io");
+ 	if (IS_ERR(sdhst->clk_io))
+-		return -EINVAL;
++		return PTR_ERR(sdhst->clk_io);
+ 
+ 	pltfm_host->clk = sdhst->clk_io;
+ 

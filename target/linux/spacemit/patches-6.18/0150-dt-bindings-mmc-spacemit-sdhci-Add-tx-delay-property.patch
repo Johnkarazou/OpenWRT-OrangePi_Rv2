@@ -1,0 +1,38 @@
+From f6a875cf450a37eb6002c23575f0c66d6e4dbc03 Mon Sep 17 00:00:00 2001
+From: Long Wan <long.wan@linux.spacemit.com>
+Date: Wed, 25 Nov 2026 23:04:37 +0000
+Subject: [PATCH 150/159] dt-bindings: mmc: spacemit,sdhci: Add tx delay
+ property
+
+Introduce a vendor specific property to configure the step count of TX
+delay line which should be applied before RX tuning, compensating for
+board level trace differences. The TX delay line result comes from test
+out of real board which vary from different hardware layout.
+
+Signed-off-by: Long Wan <long.wan@linux.spacemit.com>
+Acked-by: Conor Dooley <conor.dooley@microchip.com>
+Signed-off-by: Yixun Lan <dlan@kernel.org>
+---
+ .../devicetree/bindings/mmc/spacemit,sdhci.yaml          | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/mmc/spacemit,sdhci.yaml b/Documentation/devicetree/bindings/mmc/spacemit,sdhci.yaml
+index 2a8fe7f..eee1014 100644
+--- a/Documentation/devicetree/bindings/mmc/spacemit,sdhci.yaml
++++ b/Documentation/devicetree/bindings/mmc/spacemit,sdhci.yaml
+@@ -54,6 +54,15 @@ properties:
+   pinctrl-1:
+     description: Optional pinctrl state for 1.8V UHS operation with "uhs" name
+ 
++  spacemit,tx-delay:
++    $ref: /schemas/types.yaml#/definitions/uint8
++    default: 127
++    description:
++      TX delay line setting applied before RX tuning, compensating for
++      board level trace differences. This is a delay line step count with
++      no fixed time-per-step conversion; determined empirically per board
++      specific, used on SD/SDIO hosts.
++
+ required:
+   - compatible
+   - reg

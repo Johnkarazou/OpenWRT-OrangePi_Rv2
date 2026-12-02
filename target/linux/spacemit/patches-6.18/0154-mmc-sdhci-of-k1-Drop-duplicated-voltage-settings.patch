@@ -1,0 +1,28 @@
+From da3a50b9984ee5a0828af6a7fe028cce3fd55858 Mon Sep 17 00:00:00 2001
+From: Yixun Lan <dlan@kernel.org>
+Date: Tue, 1 Dec 2026 10:54:42 +0000
+Subject: [PATCH 154/159] mmc: sdhci-of-k1: Drop duplicated voltage settings
+
+No need to set 1.8V Signal for non-SDIO hosts, it will duplicate
+what sdhci_start_signal_voltage_switch() already handled there.
+
+Fixes: e5502d15b0f3 ("mmc: sdhci-of-k1: add support for SpacemiT K1 SoC")
+Signed-off-by: Yixun Lan <dlan@kernel.org>
+---
+ drivers/mmc/host/sdhci-of-k1.c | 3 ---
+ 1 file changed, 3 deletions(-)
+
+diff --git a/drivers/mmc/host/sdhci-of-k1.c b/drivers/mmc/host/sdhci-of-k1.c
+index 6e882cb..48c63c1 100644
+--- a/drivers/mmc/host/sdhci-of-k1.c
++++ b/drivers/mmc/host/sdhci-of-k1.c
+@@ -196,9 +196,6 @@ static void spacemit_sdhci_set_uhs_signaling(struct sdhci_host *host, unsigned i
+ 		spacemit_sdhci_setbits(host, SDHC_MMC_HS400, SPACEMIT_SDHC_MMC_CTRL_REG);
+ 
+ 	sdhci_set_uhs_signaling(host, timing);
+-
+-	if (!(host->mmc->caps2 & MMC_CAP2_NO_SDIO))
+-		spacemit_sdhci_setbits(host, SDHCI_CTRL_VDD_180, SDHCI_HOST_CONTROL2);
+ }
+ 
+ static void spacemit_sdhci_set_clock(struct sdhci_host *host, unsigned int clock)

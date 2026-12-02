@@ -1,0 +1,33 @@
+From c6e64ea06f110522f740ee09ab5ed599109c7a68 Mon Sep 17 00:00:00 2001
+From: Long Wan <long.wan@linux.spacemit.com>
+Date: Tue, 1 Dec 2026 10:54:40 +0000
+Subject: [PATCH 152/159] mmc: sdhci-of-k1: No pinctrl state switching
+
+No need to switch pinctrl state if the SDHCI controller only support 1.8v
+IO voltage which DT will only provide a "default" pinctrl state, otherwise
+function pinctrl_select_state() will trigger a NULL pointer error.
+
+Fixes: 00a97fc57c09 ("mmc: sdhci-of-k1: add regulator and pinctrl voltage switching support")
+Signed-off-by: Long Wan <long.wan@linux.spacemit.com>
+Signed-off-by: Yixun Lan <dlan@kernel.org>
+---
+ drivers/mmc/host/sdhci-of-k1.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/drivers/mmc/host/sdhci-of-k1.c b/drivers/mmc/host/sdhci-of-k1.c
+index 5db2d7f..24ba6b1 100644
+--- a/drivers/mmc/host/sdhci-of-k1.c
++++ b/drivers/mmc/host/sdhci-of-k1.c
+@@ -411,8 +411,12 @@ static int spacemit_sdhci_start_signal_voltage_switch(struct mmc_host *mmc,
+ 	if (ret)
+ 		return ret;
+ 
++	/* No pinctrl */
+ 	if (!sdhst->pinctrl)
+ 		return 0;
++	/* No "uhs" state */
++	if (!sdhst->pinctrl_uhs)
++		return 0;
+ 
+ 	/* Select appropriate pinctrl state based on signal voltage */
+ 	switch (ios->signal_voltage) {

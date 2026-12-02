@@ -1,5 +1,5 @@
 #!/bin/bash
-# desc: build both release variants in the right order: autoresize first (renamed), then fixed (last build = metadata, sha256sums cover both)
+# desc: build every release size from rv2/lib.sh RV2_SIZES; the default size is built last (its metadata, emmc/other/initramfs images and sha256sums over all files are what get released)
 #
 # Usage: rv2/build-release.sh [jobs]
 
@@ -8,6 +8,8 @@ cd "$RV2_TOP"
 jobs="${1:-$(nproc)}"
 
 rm -f "$RV2_BIN"/openwrt-*
-"$RV2_TOP/rv2/build.sh" default autoresize "$jobs"
-"$RV2_TOP/rv2/build.sh" default fixed "$jobs"
+for e in $RV2_SIZES; do
+	[ "${e%%:*}" = "$RV2_DEFAULT_SIZE" ] || "$RV2_TOP/rv2/build.sh" default "${e%%:*}" "$jobs"
+done
+"$RV2_TOP/rv2/build.sh" default "$RV2_DEFAULT_SIZE" "$jobs"
 ok "release build done: run rv2/verify.sh"

@@ -12,19 +12,40 @@ GPL-2.0, as upstream.
 ## Download
 
 Images are on the [Releases](https://github.com/Johnkarazou/OpenWRT-OrangePi_Rv2/releases)
-page (v2.x), in two variants:
+page (v2.x), one SD card image per size:
 
-- **`*-generic-erofs-sdcard.img.gz` (fixed):** boot partition 128 MB, root
-  partition 2048 MB, the rest of the card is left untouched.
-- **`*-generic-autoresize-erofs-sdcard.img.gz` (autoresize):** on boot the
-  root partition grows to the **whole card** (`rv2-resize-rootfs`), before the
-  writable overlay is created. Anything on the card after the image is lost.
+| SD card image (`*-erofs-sdcard-<size>.img.gz`) | Boot | Root | Card needed |
+|---|---|---|---|
+| `rootfs-512mb` | 128 MiB | 512 MiB | 1 GB or bigger |
+| `rootfs-1gb` | 128 MiB | 1024 MiB | 2 GB or bigger |
+| `rootfs-2gb` (recommended) | 128 MiB | 2048 MiB | 4 GB or bigger |
+| `for-8gb-card` | 128 MiB | 7168 MiB | 8 GB or bigger |
+| `for-16gb-card` | 128 MiB | 14336 MiB | 16 GB or bigger |
+| `for-32gb-card` | 128 MiB | 28672 MiB | 32 GB or bigger |
+| `FULLSIZE-autoresize` | 128 MiB | **the whole card** | any (see the warning) |
 
-Within v2.x, upgrade from LuCI (System → Backup / Flash Firmware, keep
-settings). If the settings backup would not fit on the new boot partition,
-the upgrade now stops **before** writing anything, instead of silently
-dropping your settings (keep large data such as `/www` out of
-`/etc/sysupgrade.conf`).
+The `for-*-card` sizes are smaller than the number on the card on purpose:
+a card sold as "32 GB" holds about 29 GiB, so the image leaves room for the
+smallest card of each class.
+
+> ### ⚠️⚠️ WARNING: `FULLSIZE-autoresize` ⚠️⚠️
+> * On the first boot it **grows the root partition to the end of the card**.
+>   Anything stored on the card after the image is **destroyed**.
+> * **Every sysupgrade of a FULLSIZE install writes the whole image and does
+>   NOT keep your settings**, even with "Keep settings" ticked. Before every
+>   upgrade: **System → Backup / Flash Firmware → Generate archive**; after
+>   it: **Restore backup**.
+> * If you are not sure, take `rootfs-2gb`.
+
+**Keeping settings on upgrade:** upgrading to the **same size** image keeps
+your settings (tested on the maintainer's router). Switching to a **different
+size** rewrites the whole card and the settings are **not** kept: back up
+first (System → Backup / Flash Firmware → Generate archive) and restore after.
+
+The `*-erofs-emmc.img.gz`, `*-erofs-other.img.gz` and `*-initramfs.itb` images
+use the `rootfs-2gb` layout. Upgrade from LuCI (System → Backup / Flash
+Firmware). If the settings backup would not fit on the boot partition, the
+upgrade stops before writing anything.
 
 ## Wi-Fi: how it comes up (read this)
 
@@ -77,7 +98,7 @@ Debian 13 build dependencies as listed on branch `25.12`, or the
 git clone https://github.com/Johnkarazou/OpenWRT-OrangePi_Rv2.git -b mainline
 cd OpenWRT-OrangePi_Rv2
 rv2/prepare.sh            # pinned feeds + feed patches (updater)
-rv2/build.sh default      # or: advanced; optional 2nd arg fixed|autoresize
+rv2/build.sh default      # or: advanced; optional 2nd arg: a size label from rv2/lib.sh
 ```
 
 Images land in `bin/targets/spacemit/k1/`, packages in `bin/packages/riscv64_generic/`.
@@ -95,7 +116,7 @@ Release (maintainer):
 
 ```bash
 echo v2.0.1 > VERSION && git commit -am "release: v2.0.1"
-rv2/build-release.sh      # autoresize + fixed images
+rv2/build-release.sh      # every size in rv2/lib.sh RV2_SIZES
 git push origin mainline
 rv2/release.sh --dry-run  # every check, nothing pushed
 rv2/release.sh

@@ -27,16 +27,16 @@ ok "profiles.json version_number"
 rev="$(head -1 "$RV2_BIN/version.buildinfo")"
 head="$(git -C "$RV2_TOP" rev-parse --short=10 HEAD)"
 [ "${rev##*-}" = "$head" ] || die "images were built from $rev, not from the current commit $head: rebuild"
-for variant in fixed autoresize; do
-	case "$variant" in
-	fixed) pat="openwrt-$version-$rev-spacemit-k1-generic-erofs-sdcard.img.gz" ;;
-	autoresize) pat="openwrt-$version-$rev-spacemit-k1-generic-autoresize-erofs-sdcard.img.gz" ;;
-	esac
-	[ -f "$RV2_BIN/$pat" ] || die "missing $variant image $pat (run rv2/build-release.sh)"
+sdimg() { echo "$RV2_BIN/openwrt-$version-$rev-spacemit-k1-generic-erofs-sdcard-$1.img.gz"; }
+for e in $RV2_SIZES; do
+	[ -f "$(sdimg "${e%%:*}")" ] || die "missing $(basename "$(sdimg "${e%%:*}")") (run rv2/build-release.sh)"
+done
+for f in erofs-emmc.img.gz erofs-other.img.gz initramfs.itb; do
+	[ -f "$RV2_BIN/openwrt-$version-$rev-spacemit-k1-generic-$f" ] || die "missing openwrt-$version-$rev-spacemit-k1-generic-$f"
 done
 stale="$(ls "$RV2_BIN"/openwrt-* 2>/dev/null | grep -v -F -e "openwrt-$version-$rev-" | grep -v -E 'u-boot' || true)"
 [ -z "$stale" ] || die "stale images from another build in $RV2_BIN (delete them): $(echo "$stale" | xargs -n1 basename | tr '\n' ' ')"
-ok "fixed + autoresize images for $version $rev"
+ok "all $(echo $RV2_SIZES | wc -w) sdcard sizes + emmc/other/initramfs for $version $rev"
 
 [ "$(grep -c -F "openwrt-$version-$rev-" "$RV2_BIN/sha256sums")" -ge 4 ] || die "sha256sums does not list the $rev images"
 ( cd "$RV2_BIN" && grep -F "openwrt-$version-$rev-" sha256sums | sha256sum -c --quiet ) || die "sha256sums check failed"
@@ -49,13 +49,14 @@ for f in "packages/${RV2_ARCH}/base/packages.adb" "packages/${RV2_ARCH}/luci/pac
 done
 ok "package indexes"
 
-check_image() { # <image> <variant>
-	local img="$1" variant="$2" R k want found rel
+check_image() { # <size-label>
+	local variant="$1" img mib sizes R k want found rel
+	img="$(sdimg "$variant")"; mib="$(rv2_size_mib "$variant")"
 	echo "-- $variant: $(basename "$img")"
-	rm -rf "$work/root" "$work/rootfs.part"
-	python3 -I - "$img" "$work/rootfs.part" <<'EOF'
+	rm -rf "$work/root" "$work/rootfs.part" "$work/sizes"
+	python3 -I - "$img" "$work/rootfs.part" "$work/sizes" <<'EOF'
 import struct, sys, zlib
-img, out = sys.argv[1], sys.argv[2]
+img, out, sizes = sys.argv[1], sys.argv[2], sys.argv[3]
 class Member:
     """Read only the first gzip member (OpenWrt appends sysupgrade metadata after it)."""
     def __init__(self, path):
@@ -84,7 +85,11 @@ with Member(img) as f:
             continue
         first, last = struct.unpack_from('<QQ', e, 32)
         name = e[56:128].decode('utf-16le').rstrip('\0')
+        mib = (last - first + 1) * 512 // 1048576
+        if name == 'bootfs':
+            open(sizes, 'a').write('bootfs %d\n' % mib)
         if name == 'rootfs':
+            open(sizes, 'a').write('rootfs %d\n' % mib)
             f.seek(first * 512)
             if f.pos != first * 512:
                 sys.exit('image ends before the rootfs partition')
@@ -147,19 +152,25 @@ EOF
 		echo "  --  no ~/.config/rv2/private-words: personal-data scan skipped" >&2
 	fi
 
-	if [ "$variant" = autoresize ]; then
-		[ -x "$R/usr/libexec/rv2-resize-rootfs" ] && [ -f "$R/lib/preinit/78_rv2_resize_rootfs" ] || die "autoresize image misses rv2-resize-rootfs"
-		ok "autoresize image grows the rootfs on boot"
+	sizes="$(tr '\n' ' ' < "$work/sizes")"
+	[ "$sizes" = "bootfs 128 rootfs $mib " ] || die "$variant: GPT has '$sizes', expected bootfs 128 rootfs $mib MiB"
+	ok "GPT: bootfs 128 MiB, rootfs $mib MiB"
+
+	if [ "$variant" = FULLSIZE-autoresize ]; then
+		[ -x "$R/usr/libexec/rv2-resize-rootfs" ] && [ -f "$R/lib/preinit/78_rv2_resize_rootfs" ] || die "FULLSIZE image misses rv2-resize-rootfs"
+		grep -q '^\. /lib/functions.sh' "$R/usr/libexec/rv2-resize-rootfs" || die "rv2-resize-rootfs does not source /lib/functions.sh (cannot find the disk)"
+		ok "grows the rootfs to the whole card on boot"
 	else
-		[ ! -e "$R/usr/libexec/rv2-resize-rootfs" ] || die "fixed image contains rv2-resize-rootfs"
-		ok "fixed image keeps the 128/2048 layout"
+		[ ! -e "$R/usr/libexec/rv2-resize-rootfs" ] || die "$variant image contains rv2-resize-rootfs"
+		ok "fixed layout, no resize"
 	fi
 }
 
 work="$(mktemp -d "$RV2_TOP/tmp/rv2-verify.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
-check_image "$RV2_BIN/openwrt-$version-$rev-spacemit-k1-generic-erofs-sdcard.img.gz" fixed
-check_image "$RV2_BIN/openwrt-$version-$rev-spacemit-k1-generic-autoresize-erofs-sdcard.img.gz" autoresize
+for e in $RV2_SIZES; do
+	check_image "${e%%:*}"
+done
 
 # 5. release notes
 grep -q -F "$version" RELEASE_NOTES.md || die "RELEASE_NOTES.md does not mention $version"

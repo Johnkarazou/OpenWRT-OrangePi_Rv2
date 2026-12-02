@@ -22,9 +22,8 @@ tree with kernel 6.6. **This is a pre-release for testing.** The v1.0.x line
     internet. If the chip still does not appear, it reboots **once** (never
     more). Then go to **Network → Wireless**, set your network and enable it.
     The file is kept across sysupgrades. No internet on WAN = no Wi-Fi yet.
-*   **Settings are never lost silently on upgrade:**
-    if the settings backup would not fit on the new boot partition, the
-    upgrade stops before writing anything and tells you why.
+*   **One image per card size**, from 512 MiB up to "32 GB card", plus a
+    FULLSIZE image that grows to the whole card (read the warning below).
 *   **GitHub-integrated Attended Sysupgrade:**
     The update check looks at this repository's releases and only offers
     releases of the same line (v2.x on this image), compared by version number.
@@ -40,17 +39,40 @@ tree with kernel 6.6. **This is a pre-release for testing.** The v1.0.x line
 
 ### 📦 Which Image Should I Download?
 
-#### 1. Fixed vs Autoresize
-*   **Fixed (`*-generic-erofs-sdcard.img.gz`):** boot 128 MB + root 2048 MB,
-    the rest of the card stays untouched.
-*   **Autoresize (`*-generic-autoresize-erofs-sdcard.img.gz`):** on boot the
-    root partition grows to fill the **entire card** (anything on the card
-    after the image is consumed).
+#### 1. Size
+
+| SD card image (`*-erofs-sdcard-<size>.img.gz`) | Boot | Root | Card needed |
+|---|---|---|---|
+| `rootfs-512mb` | 128 MiB | 512 MiB | 1 GB or bigger |
+| `rootfs-1gb` | 128 MiB | 1024 MiB | 2 GB or bigger |
+| `rootfs-2gb` (recommended) | 128 MiB | 2048 MiB | 4 GB or bigger |
+| `for-8gb-card` | 128 MiB | 7168 MiB | 8 GB or bigger |
+| `for-16gb-card` | 128 MiB | 14336 MiB | 16 GB or bigger |
+| `for-32gb-card` | 128 MiB | 28672 MiB | 32 GB or bigger |
+| `FULLSIZE-autoresize` | 128 MiB | **the whole card** | any (see the warning) |
+
+The `for-*-card` sizes are smaller than the number on the card on purpose:
+a card sold as "32 GB" holds about 29 GiB, so the image leaves room for the
+smallest card of each class.
+
+> ### ⚠️⚠️ WARNING: `FULLSIZE-autoresize` ⚠️⚠️
+> * On the first boot it **grows the root partition to the end of the card**.
+>   Anything stored on the card after the image is **destroyed**.
+> * **Every sysupgrade of a FULLSIZE install writes the whole image and does
+>   NOT keep your settings**, even with "Keep settings" ticked. Before every
+>   upgrade: **System → Backup / Flash Firmware → Generate archive**; after
+>   it: **Restore backup**.
+> * If you are not sure, take `rootfs-2gb`.
+
+**Keeping settings on upgrade:** upgrading to the **same size** image keeps
+your settings (tested on the maintainer's router). Switching to a **different
+size** rewrites the whole card and the settings are **not** kept: back up
+first (System → Backup / Flash Firmware → Generate archive) and restore after.
 
 #### 2. Image type
-*   **`*-erofs-sdcard.img.gz`:** write it to an SD card (balenaEtcher, Rufus or
+*   **`*-erofs-sdcard-<size>.img.gz`:** write it to an SD card (balenaEtcher, Rufus or
     `dd`). This is the one for most people.
-*   **`*-erofs-emmc.img.gz`:** for installing to the board's eMMC.
+*   **`*-erofs-emmc.img.gz`:** for installing to the board's eMMC (`rootfs-2gb` layout).
 *   **`*-erofs-other.img.gz`:** for other boot media (e.g. NVMe/USB), advanced.
 *   **`*-initramfs.itb`:** RAM-only image for testing or recovery; nothing is
     written to storage.

@@ -46,6 +46,20 @@ CONFIG_VERSION_SUPPORT_URL="https://github.com/${RV2_GH_REPO}/issues"
 EOF
 }
 
+# Release image sizes: label -> rootfs partition size in MiB (bootfs is
+# always 128 MiB). The *-card sizes leave room for the smallest real card
+# of that class (a "32 GB" card holds about 29 GiB).
+RV2_SIZES="rootfs-512mb:512 rootfs-1gb:1024 rootfs-2gb:2048 for-8gb-card:7168 for-16gb-card:14336 for-32gb-card:28672 FULLSIZE-autoresize:2048"
+RV2_DEFAULT_SIZE="rootfs-2gb"
+
+rv2_size_mib() { # <label> -> MiB, dies on an unknown label
+	local e
+	for e in $RV2_SIZES; do
+		[ "${e%%:*}" = "$1" ] && { echo "${e#*:}"; return 0; }
+	done
+	die "unknown size '$1' (one of: $(for e in $RV2_SIZES; do printf '%s ' "${e%%:*}"; done))"
+}
+
 rv2_config_value() { # $1 = CONFIG_ name, prints its value without quotes
 	sed -n "s/^$1=\"\{0,1\}\([^\"]*\)\"\{0,1\}$/\1/p" "${RV2_TOP}/.config" | tail -1
 }

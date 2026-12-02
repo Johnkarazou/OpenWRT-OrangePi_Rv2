@@ -81,7 +81,9 @@ first (System → Backup / Flash Firmware → Generate archive) and restore afte
 ### ⚙️ Upgrade Instructions
 
 **Within the v2.x line:**
-1. Download the new `*-erofs-sdcard.img.gz`.
+1. Download the new image of the **same size** you installed (for example
+   `*-erofs-sdcard-rootfs-2gb.img.gz` again). A different size, or a
+   FULLSIZE install, does **not** keep your settings (see above).
 2. Log into LuCI → **System → Backup / Flash Firmware**.
 3. Upload the file under **Flash new firmware image**, keep
    **"Keep settings and retain the current configuration"** checked.

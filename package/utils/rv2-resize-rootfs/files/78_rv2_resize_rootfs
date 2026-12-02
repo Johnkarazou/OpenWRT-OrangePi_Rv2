@@ -1,0 +1,5 @@
+rv2_resize_rootfs() {
+	[ -x /usr/libexec/rv2-resize-rootfs ] && /usr/libexec/rv2-resize-rootfs
+}
+
+[ "$INITRAMFS" = "1" ] || boot_hook_add preinit_main rv2_resize_rootfs

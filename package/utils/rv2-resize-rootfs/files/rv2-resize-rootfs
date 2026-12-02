@@ -1,0 +1,57 @@
+#!/bin/sh
+# Grow the GPT 'rootfs' partition of the boot disk to the end of the disk.
+# Runs in preinit before the overlay exists. Only grows, only if rootfs is
+# the last partition, keeps start/UUID/name (sfdisk -N with size only).
+
+log() { echo "rv2-resize-rootfs: $*" > /dev/kmsg; }
+
+. /lib/functions.sh
+. /lib/upgrade/common.sh
+
+part_by_name() { # <var> <partname>
+	local var="$1" name="$2" uevent line MAJOR MINOR DEVNAME DEVTYPE DISKSEQ PARTN PARTNAME PARTUUID
+	for uevent in /sys/class/block/*/uevent; do
+		while read line; do export -n "$line"; done < "$uevent"
+		if [ "$BOOTDEV_DISKSEQ" = "$DISKSEQ" ] && [ "$DEVTYPE" = partition ] && [ "$PARTNAME" = "$name" ]; then
+			export "$var=$DEVNAME"
+			return 0
+		fi
+	done
+	return 1
+}
+
+export_bootdevice && export_partdevice diskdev 0 || exit 0
+part_by_name rootdev rootfs || exit 0
+
+sys=/sys/class/block
+partn=$(cat $sys/$rootdev/partition)
+start=$(cat $sys/$rootdev/start)
+size=$(cat $sys/$rootdev/size)
+disk=$(cat $sys/$diskdev/size)
+end=$((start + size))
+
+# rootfs must be the last partition
+for p in $sys/$diskdev/${diskdev}*; do
+	[ -f "$p/start" ] || continue
+	[ "$(cat $p/start)" -gt "$start" ] && exit 0
+done
+
+# grow only if at least 64 MiB would be gained (GPT backup needs 33 sectors)
+[ $((disk - 34 - end)) -gt $((64 * 2048)) ] || exit 0
+
+log "growing /dev/$rootdev from $((size / 2048)) MiB to the end of /dev/$diskdev ($((disk / 2048)) MiB)"
+sfdisk -q --relocate gpt-bak-std "/dev/$diskdev" >/dev/null 2>&1
+echo ", +" | sfdisk -q -N "$partn" --no-reread --no-tell-kernel "/dev/$diskdev" >/dev/null 2>&1 || {
+	log "sfdisk failed, leaving the partition as it is"
+	exit 0
+}
+partx -u -n "$partn" "/dev/$diskdev" >/dev/null 2>&1
+
+new=$(cat $sys/$rootdev/size)
+if [ "$new" -le "$size" ]; then
+	log "kernel did not pick up the new size, rebooting once to apply it"
+	sync
+	reboot -f
+fi
+log "done: /dev/$rootdev is now $((new / 2048)) MiB"
+sync

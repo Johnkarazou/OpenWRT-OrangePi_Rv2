@@ -1,0 +1,102 @@
+From: Ioannis Karazournias
+Subject: [PATCH] riscv: dts: spacemit: k1: add sdhci1 and enable AP6256 WiFi on OrangePi RV2
+
+Add the SDH1 (SDIO) controller to the K1 SoC dtsi, an mmc2 pin group,
+and wire the onboard AP6256 (BCM43456) on the Orange Pi RV2:
+SDIO on sdhci1, WL_REG_ON on GPIO67 via mmc-pwrseq-simple.
+
+---
+--- a/arch/riscv/boot/dts/spacemit/k1.dtsi
++++ b/arch/riscv/boot/dts/spacemit/k1.dtsi
+@@ -1336,6 +1336,19 @@
+ 				status = "disabled";
+ 			};
+ 
++			sdhci1: mmc@d4280800 {
++				compatible = "spacemit,k1-sdhci";
++				reg = <0x0 0xd4280800 0x0 0x200>;
++				clocks = <&syscon_apmu CLK_SDH_AXI>,
++					 <&syscon_apmu CLK_SDH1>;
++				clock-names = "core", "io";
++				resets = <&syscon_apmu RESET_SDH_AXI>,
++					 <&syscon_apmu RESET_SDH1>;
++				reset-names = "axi", "sdh";
++				interrupts = <100>;
++				status = "disabled";
++			};
++
+ 			emmc: mmc@d4281000 {
+ 				compatible = "spacemit,k1-sdhci";
+ 				reg = <0x0 0xd4281000 0x0 0x200>;
+--- a/arch/riscv/boot/dts/spacemit/k1-orangepi-rv2.dts
++++ b/arch/riscv/boot/dts/spacemit/k1-orangepi-rv2.dts
+@@ -77,6 +77,12 @@
+ 		regulator-max-microvolt = <5000000>;
+ 		vin-supply = <&vcc_5v0>;
+ 	};
++	wifi_pwrseq: wifi-pwrseq {
++		compatible = "mmc-pwrseq-simple";
++		reset-gpios = <&gpio K1_GPIO(67) GPIO_ACTIVE_LOW>;
++		post-power-on-delay-ms = <200>;
++	};
++
+ };
+ 
+ &combo_phy {
+@@ -421,6 +427,29 @@
+ 	status = "okay";
+ };
+ 
++&sdhci1 {
++	#address-cells = <1>;
++	#size-cells = <0>;
++	bus-width = <4>;
++	cap-sd-highspeed;
++	cap-sdio-irq;
++	keep-power-in-suspend;
++	mmc-pwrseq = <&wifi_pwrseq>;
++	no-mmc;
++	no-sd;
++	non-removable;
++	pinctrl-names = "default";
++	pinctrl-0 = <&mmc2_cfg>;
++	vmmc-supply = <&buck4_3v3>;
++	vqmmc-supply = <&buck3_1v8>;
++	status = "okay";
++
++	wifi@1 {
++		compatible = "brcm,bcm43456-fmac", "brcm,bcm4329-fmac";
++		reg = <1>;
++	};
++};
++
+ &uart0 {
+ 	pinctrl-names = "default";
+ 	pinctrl-0 = <&uart0_2_cfg>;
+--- a/arch/riscv/boot/dts/spacemit/k1-pinctrl.dtsi
++++ b/arch/riscv/boot/dts/spacemit/k1-pinctrl.dtsi
+@@ -646,4 +646,24 @@
+ 			power-source = <1800>;
+ 		};
+ 	};
++
++	mmc2_cfg: mmc2-cfg {
++		mmc2-data-cmd-pins {
++			pinmux = <K1_PADCONF(15, 1)>,	/* mmc2_d3 */
++				 <K1_PADCONF(16, 1)>,	/* mmc2_d2 */
++				 <K1_PADCONF(17, 1)>,	/* mmc2_d1 */
++				 <K1_PADCONF(18, 1)>,	/* mmc2_d0 */
++				 <K1_PADCONF(19, 1)>;	/* mmc2_cmd */
++			bias-pull-up = <1>;
++			drive-strength = <21>;
++			power-source = <1800>;
++		};
++
++		mmc2-clk-pins {
++			pinmux = <K1_PADCONF(20, 1)>;	/* mmc2_clk */
++			bias-pull-up = <1>;
++			drive-strength = <21>;
++			power-source = <1800>;
++		};
++	};
+ };

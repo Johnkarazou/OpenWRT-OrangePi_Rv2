@@ -9,7 +9,11 @@ set -euo pipefail
 
 RV2_TOP="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RV2_GH_REPO="Johnkarazou/OpenWRT-OrangePi_Rv2"
-RV2_REPO_BASE="https://raw.githubusercontent.com/${RV2_GH_REPO}/packages"
+# Package feeds live in a separate GitLab project (GitHub repos should stay
+# under ~1 GB; GitLab.com allows 10 GiB per project). The images point here.
+RV2_PKG_GIT="git@gitlab.com:johnkarazou/openwrt-rv2-packages.git"
+RV2_PKG_BRANCH="mainline"
+RV2_REPO_BASE="https://gitlab.com/johnkarazou/openwrt-rv2-packages/-/raw/${RV2_PKG_BRANCH}"
 RV2_TARGET="spacemit/k1"
 RV2_ARCH="riscv64_generic"
 RV2_BIN="${RV2_TOP}/bin/targets/${RV2_TARGET}"

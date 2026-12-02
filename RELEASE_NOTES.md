@@ -34,8 +34,9 @@ tree with kernel 6.6. **This is a pre-release for testing.** The v1.0.x line
 *   **Different target than v1.0.x:** a v1.0.x sysupgrade image does not fit
     this firmware and vice versa. Moving between the two lines means flashing
     the SD card again (settings are not carried over).
-*   **Packages:** installable from this repository's feed for v2.0.0
-    (`apk update && apk add <package>`).
+*   **Packages:** install extra software from LuCI (**System → Software**)
+    or with `apk update && apk add <package>`. The feed is hosted at
+    [gitlab.com/johnkarazou/openwrt-rv2-packages](https://gitlab.com/johnkarazou/openwrt-rv2-packages).
 
 ### 📦 Which Image Should I Download?
 

@@ -138,14 +138,19 @@ So an image is never announced before the packages it points at exist.
 
 ## Package repository
 
-Published on the `packages` branch under `<version>/`
-(`<version>/targets/spacemit/k1/packages`, `<version>/packages/riscv64_generic/...`),
-next to the v1.x folders of branch `25.12`. Images point there from first
-boot (`CONFIG_VERSION_REPO=.../packages/%v`). Kmods install only on the
-matching image build.
+v2.x packages live in a separate GitLab project,
+<https://gitlab.com/johnkarazou/openwrt-rv2-packages> (branch `mainline`),
+under `<version>/` (`<version>/targets/spacemit/k1/packages`,
+`<version>/packages/riscv64_generic/...`). It is separate because a full
+package set is 1-2 GB per version, too big for this GitHub repository.
+Images point there from first boot (`CONFIG_VERSION_REPO`, set in
+`rv2/lib.sh`), so LuCI **System → Software** works out of the box. Kmods
+install only on the matching image version. v1.x keeps using the `packages`
+branch of this repository.
 
 ## Signing
 
 Same as `25.12`: indexes and images are signed with the maintainer's key
 (`private-key.pem` / `public-key.pem`, gitignored, never committed). A fork
-builds with its own generated key and must publish its own `packages` branch.
+builds with its own generated key and must publish its own package repository
+(change `RV2_PKG_GIT` / `RV2_REPO_BASE` in `rv2/lib.sh`).

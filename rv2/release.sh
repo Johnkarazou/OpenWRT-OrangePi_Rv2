@@ -41,7 +41,7 @@ echo "== 2/6 verify build"
 "$RV2_TOP/rv2/verify.sh"
 
 echo "== 3/6 publish packages"
-if [ "$dry" = 1 ]; then "$RV2_TOP/rv2/publish-packages.sh" origin --dry-run; else "$RV2_TOP/rv2/publish-packages.sh" origin; fi
+if [ "$dry" = 1 ]; then "$RV2_TOP/rv2/publish-packages.sh" --dry-run; else "$RV2_TOP/rv2/publish-packages.sh"; fi
 
 echo "== 4/6 confirm packages are downloadable"
 for f in "packages/${RV2_ARCH}/base/packages.adb" "targets/${RV2_TARGET}/packages/packages.adb"; do

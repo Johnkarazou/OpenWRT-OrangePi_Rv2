@@ -1,108 +1,119 @@
-![OpenWrt logo](include/logo.png)
+# OpenWrt — Orange Pi RV2 (SpacemiT K1, mainline kernel)
 
-OpenWrt Project is a Linux operating system targeting embedded devices. Instead
-of trying to create a single, static firmware, OpenWrt provides a fully
-writable filesystem with package management. This frees you from the
-application selection and configuration provided by the vendor and allows you
-to customize the device through the use of packages to suit any application.
-For developers, OpenWrt is the framework to build an application without having
-to build a complete firmware around it; for users this means the ability for
-full customization, to use the device in ways never envisioned.
+Branch **`mainline`**: OpenWrt for the **Orange Pi RV2** on the mainline Linux
+kernel (6.18) with the `spacemit/k1` target that is being upstreamed to
+OpenWrt ([openwrt/openwrt#23231](https://github.com/openwrt/openwrt/pull/23231)).
+GPL-2.0, as upstream.
 
-Sunshine!
+> The stable line is branch **`25.12`** (vendor `ky` target, kernel 6.6,
+> releases v1.0.x). This branch releases **v2.x** as GitHub *pre-releases*
+> while it is being tested.
 
 ## Download
 
-Built firmware images are available for many architectures and come with a
-package selection to be used as WiFi home router. To quickly find a factory
-image usable to migrate from a vendor stock firmware to OpenWrt, try the
-*Firmware Selector*.
+Images are on the [Releases](https://github.com/Johnkarazou/OpenWRT-OrangePi_Rv2/releases)
+page (v2.x). Write `*-erofs-sdcard.img.gz` to an SD card. Within v2.x, upgrade
+from LuCI (System → Backup / Flash Firmware, keep settings).
 
-* [OpenWrt Firmware Selector](https://firmware-selector.openwrt.org/)
+## Wi-Fi: how it comes up (read this)
 
-If your device is supported, please follow the **Info** link to see install
-instructions or consult the support resources listed below.
+The Wi-Fi driver needs a small board calibration file (NVRAM) from Orange Pi.
+Orange Pi publishes it without a redistribution licence, so **it is not inside
+the image**. Instead the router downloads it itself:
 
-##
+1. Flash the image and connect the **WAN port to the internet** (on first boot
+   Wi-Fi is not there yet: this is expected).
+2. As soon as WAN is up, `rv2-wifi-nvram` downloads the file from
+   [Orange Pi's GitHub](https://github.com/orangepi-xunlong/firmware)
+   (pinned commit), checks its **sha256** and installs it.
+3. It reloads the Wi-Fi chip: **no reboot, internet stays up**. If the chip
+   still does not appear, it reboots **once** (never more) and Wi-Fi comes up
+   on the next boot.
+4. Go to **Network → Wireless**, set your network name/password and **enable**
+   the radio (OpenWrt ships radios disabled).
 
-An advanced user may require additional or specific package. (Toolchain, SDK, ...) For everything else than simple firmware download, try the wiki download page:
+The file is kept across sysupgrades, so this happens only once. Logs:
+`logread -e rv2-wifi-nvram`. No internet on WAN means no Wi-Fi until it is.
 
-* [OpenWrt Wiki Download](https://openwrt.org/downloads)
+## What's in the image (vs upstream)
 
-## Development
+- **Ports:** WAN = `eth0` (`cac80000`), LAN = `eth1`, the same roles as the
+  v1.0.x firmware (upstream puts both ports in LAN with no WAN).
+- **Wi-Fi:** onboard AP6256 (BCM43456) on sdhci1, enabled in the device tree;
+  SpacemiT's pending SD/SDIO driver series backported
+  (`target/linux/spacemit/patches-6.18/015*`); `brcmfmac sdio_wq_highpri=1`
+  (about 220/260 Mbit/s on 5 GHz VHT80 instead of 90/180 with latency spikes).
+- **Wi-Fi firmware:** `brcmfmac-firmware-43456-sdio`, fetched at build time
+  from Raspberry Pi's firmware-nonfree (Synaptics redistribution licence).
+- **Wi-Fi NVRAM:** the board file from Orange Pi has no redistribution licence,
+  so it is not in the image. `rv2-wifi-nvram` downloads it from Orange Pi's
+  GitHub (pinned commit, sha256 checked) on the first WAN ifup and brings the
+  radio up. Then configure it under Network → Wireless.
+- **Updates:** LuCI Attended Sysupgrade is patched
+  (`patches/luci/`) to check this repo's GitHub Releases, considering only
+  releases of the running major line (v2.x), compared numerically.
+- Two defconfigs, as on `25.12`: `orangepi_rv2_defconfig` (**default**,
+  router + the community's recommended packages) and
+  `orangepi_rv2_advanced_defconfig` (default plus the maintainer's app-server
+  stack: PHP 8 fpm, Python 3 + uwsgi, ttyd).
 
-To build your own firmware you need a GNU/Linux, BSD or macOS system (case
-sensitive filesystem required). Cygwin is unsupported because of the lack of a
-case sensitive file system.
+## Build
 
-### Requirements
+Debian 13 build dependencies as listed on branch `25.12`, or the
+`Dockerfile.debian13` from there.
 
-You need the following tools to compile OpenWrt, the package names vary between
-distributions. A complete list with distribution specific packages is found in
-the [Build System Setup](https://openwrt.org/docs/guide-developer/build-system/install-buildsystem)
-documentation.
-
+```bash
+git clone https://github.com/Johnkarazou/OpenWRT-OrangePi_Rv2.git -b mainline
+cd OpenWRT-OrangePi_Rv2
+rv2/prepare.sh            # pinned feeds + feed patches (updater)
+rv2/build.sh default      # or: advanced
 ```
-binutils bzip2 diff find flex gawk gcc-6+ getopt grep install libc-dev libz-dev
-make4.1+ perl python3.8+ rsync subversion unzip which
+
+Images land in `bin/targets/spacemit/k1/`, packages in `bin/packages/riscv64_generic/`.
+`rv2/build.sh` refuses to build with a `files/` overlay present, so personal
+configuration never ends up in a public image.
+
+## Versioning and releases
+
+The version lives in **one place: the `VERSION` file**. `rv2/build.sh`
+injects it into the build (`CONFIG_VERSION_NUMBER`, `CONFIG_VERSION_REPO`);
+the defconfigs never contain version lines. The git tag, the release title
+and the package-repo folder are all taken from the same file.
+
+Release (maintainer):
+
+```bash
+echo v2.0.1 > VERSION && git commit -am "release: v2.0.1"
+rv2/build.sh default
+git push origin mainline
+rv2/release.sh --dry-run  # every check, nothing pushed
+rv2/release.sh
 ```
 
-### Quickstart
+`rv2/release.sh` runs in this order and stops at the first failure:
 
-1. Run `./scripts/feeds update -a` to obtain all the latest package definitions
-   defined in feeds.conf / feeds.conf.default
+1. preflight: clean tree, pushed, tag not used yet
+2. `rv2/verify.sh`: version in `.config`, `profiles.json` and image names, then
+   opens the **real sdcard image** and checks `/etc/openwrt_release`,
+   distfeeds, the updater, Wi-Fi firmware + NVRAM fetcher, the signing key
+   and that the Orange Pi NVRAM is *not* shipped
+3. publish the packages (`rv2/publish-packages.sh`)
+4. wait until the package indexes are downloadable from GitHub
+5. tag
+6. GitHub pre-release with the images and `sha256sums`
 
-2. Run `./scripts/feeds install -a` to install symlinks for all obtained
-   packages into package/feeds/
+So an image is never announced before the packages it points at exist.
 
-3. Run `make menuconfig` to select your preferred configuration for the
-   toolchain, target system & firmware packages.
+## Package repository
 
-4. Run `make` to build your firmware. This will download all sources, build the
-   cross-compile toolchain and then cross-compile the GNU/Linux kernel & all chosen
-   applications for your target system.
+Published on the `packages` branch under `<version>/`
+(`<version>/targets/spacemit/k1/packages`, `<version>/packages/riscv64_generic/...`),
+next to the v1.x folders of branch `25.12`. Images point there from first
+boot (`CONFIG_VERSION_REPO=.../packages/%v`). Kmods install only on the
+matching image build.
 
-### Related Repositories
+## Signing
 
-The main repository uses multiple sub-repositories to manage packages of
-different categories. All packages are installed via the OpenWrt package
-manager called `opkg`. If you're looking to develop the web interface or port
-packages to OpenWrt, please find the fitting repository below.
-
-* [LuCI Web Interface](https://github.com/openwrt/luci): Modern and modular
-  interface to control the device via a web browser.
-
-* [OpenWrt Packages](https://github.com/openwrt/packages): Community repository
-  of ported packages.
-
-* [OpenWrt Routing](https://github.com/openwrt/routing): Packages specifically
-  focused on (mesh) routing.
-
-* [OpenWrt Video](https://github.com/openwrt/video): Packages specifically
-  focused on display servers and clients (Xorg and Wayland).
-
-## Support Information
-
-For a list of supported devices see the [OpenWrt Hardware Database](https://openwrt.org/supported_devices)
-
-### Documentation
-
-* [Quick Start Guide](https://openwrt.org/docs/guide-quick-start/start)
-* [User Guide](https://openwrt.org/docs/guide-user/start)
-* [Developer Documentation](https://openwrt.org/docs/guide-developer/start)
-* [Technical Reference](https://openwrt.org/docs/techref/start)
-
-### Support Community
-
-* [Forum](https://forum.openwrt.org): For usage, projects, discussions and hardware advise.
-* [Support Chat](https://webchat.oftc.net/#openwrt): Channel `#openwrt` on **oftc.net**.
-
-### Developer Community
-
-* [Bug Reports](https://bugs.openwrt.org): Report bugs in OpenWrt
-* [Dev Mailing List](https://lists.openwrt.org/mailman/listinfo/openwrt-devel): Send patches
-* [Dev Chat](https://webchat.oftc.net/#openwrt-devel): Channel `#openwrt-devel` on **oftc.net**.
-
-## License
-
-OpenWrt is licensed under GPL-2.0
+Same as `25.12`: indexes and images are signed with the maintainer's key
+(`private-key.pem` / `public-key.pem`, gitignored, never committed). A fork
+builds with its own generated key and must publish its own `packages` branch.

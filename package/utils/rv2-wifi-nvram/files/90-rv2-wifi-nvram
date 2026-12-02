@@ -1,0 +1,5 @@
+# Fetch the Orange Pi RV2 WiFi NVRAM once the router has internet.
+[ "$ACTION" = ifup ] || exit 0
+case "$INTERFACE" in wan|wan6|wwan) ;; *) exit 0 ;; esac
+[ -f /lib/firmware/brcm/brcmfmac43456-sdio.xunlong,orangepi-rv2.txt ] && exit 0
+/usr/libexec/rv2-wifi-nvram >/dev/null 2>&1 &

@@ -1,0 +1,58 @@
+#!/bin/sh
+# Download the Orange Pi RV2 (AP6256) WiFi NVRAM from Orange Pi's public
+# repository, verify it, install it and probe the WiFi chip.
+
+. /lib/functions.sh
+
+COMMIT=db5e86200ae592c467c4cfa50ec0c66cbc40b158
+URL="https://raw.githubusercontent.com/orangepi-xunlong/firmware/$COMMIT/nvram_ap6256.txt-orangepirv2"
+SHA256=79f296e0da04fe4a038b735a4ff53e83539340e9a99e878407114c52bf81bda9
+DST=/lib/firmware/brcm/brcmfmac43456-sdio.xunlong,orangepi-rv2.txt
+LOCK=/var/lock/rv2-wifi-nvram.lock
+TMP=/tmp/rv2-wifi-nvram.$$
+
+log() { logger -t rv2-wifi-nvram "$*"; }
+
+[ "$(board_name)" = "xunlong,orangepi-rv2" ] || exit 0
+
+exec 9>"$LOCK"
+flock -n 9 || exit 0
+
+if [ ! -f "$DST" ] || [ "$(sha256sum "$DST" | cut -d' ' -f1)" != "$SHA256" ]; then
+	trap 'rm -f "$TMP"' EXIT
+	for try in 1 2 3 4 5; do
+		uclient-fetch -q -T 20 -O "$TMP" "$URL" && break
+		sleep 10
+	done
+	[ -s "$TMP" ] || { log "download failed: $URL"; exit 1; }
+	[ "$(sha256sum "$TMP" | cut -d' ' -f1)" = "$SHA256" ] || { log "sha256 mismatch, not installing"; exit 1; }
+	mkdir -p /lib/firmware/brcm
+	mv "$TMP" "$DST"
+	log "installed WiFi NVRAM from Orange Pi ($COMMIT)"
+fi
+
+# brcmfmac gave up on the chip at boot without NVRAM: probe it again
+for dev in /sys/bus/sdio/devices/*; do
+	[ -e "$dev" ] && [ ! -e "$dev/driver" ] && echo "${dev##*/}" > /sys/bus/sdio/drivers_probe
+done
+
+# wait for the phy, then create the default wireless config if missing
+for i in $(seq 1 20); do
+	[ -n "$(ls /sys/class/ieee80211 2>/dev/null)" ] && break
+	sleep 1
+done
+if [ -z "$(ls /sys/class/ieee80211 2>/dev/null)" ]; then
+	# Last resort, once per install: a reboot loads brcmfmac with the
+	# NVRAM present from the start. Never loops (flag lives in the overlay).
+	if [ ! -e /etc/rv2-wifi-nvram.rebooted ]; then
+		touch /etc/rv2-wifi-nvram.rebooted
+		log "WiFi chip did not come up after probe: rebooting once"
+		sync
+		reboot
+	fi
+	log "WiFi chip did not come up (already rebooted once): check dmesg | grep brcmfmac"
+	exit 1
+fi
+[ -s /etc/config/wireless ] || wifi config
+wifi up
+log "WiFi ready"

@@ -25,7 +25,8 @@ move_config() {
 	if export_bootdevice && export_partdevice_by_name partdev "bootfs"; then
 		if mount -o rw,noatime "/dev/$partdev" /mnt; then
 			if [ -f "/mnt/$BACKUP_FILE" ]; then
-				mv -f "/mnt/$BACKUP_FILE" /
+				mv -f "/mnt/$BACKUP_FILE" / &&
+					echo "move_config: settings backup taken from /dev/$partdev" > /dev/kmsg
 			fi
 			umount /mnt
 		fi

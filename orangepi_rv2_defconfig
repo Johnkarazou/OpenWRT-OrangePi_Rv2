@@ -109,3 +109,4 @@ CONFIG_PACKAGE_python3-xml=y
 # System
 CONFIG_PACKAGE_zram-swap=y
 CONFIG_IMAGEOPT=y
+CONFIG_PACKAGE_losetup=y

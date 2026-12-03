@@ -19,7 +19,8 @@ Please report problems in
     5 GHz).
 *   **Install any extra software from the web interface:** more than 5,000
     packages (VPN, ad blocking, SQM, USB drivers, ...) under
-    **System → Software**.
+    **System → Software**. I build and host them on my GitLab:
+    [gitlab.com/johnkarazou/openwrt-rv2-packages](https://gitlab.com/johnkarazou/openwrt-rv2-packages).
 *   **Update notifications:** the web interface tells you when a newer v2.x
     release is out.
 *   **One image per SD card size,** plus one that uses the whole card.

@@ -1,4 +1,4 @@
-# OpenWrt v2.0.0 for Orange Pi RV2 — mainline kernel
+# OpenWrt v2.0.1 for Orange Pi RV2 — mainline kernel
 
 A stable pre-release of OpenWrt for the **Orange Pi RV2**, built on the
 **mainline Linux kernel (6.18)**. I am working on this firmware to help bring
@@ -12,7 +12,16 @@ Please report problems in
 > bricked devices. Keep a backup of your settings and of your SD card before
 > flashing.
 
-### What's New
+### What's New in v2.0.1
+
+A small fix release. If you run v2.0.0, update with the image of the **same
+size** and keep your settings (see **Updating** below).
+
+*   **No more false error at boot:** the boot log no longer shows
+    `F2FS-fs (mmcblk1p4): Magic Mismatch`. It was harmless.
+*   **`sha256sums` lists every image under its real file name.**
+
+### Highlights of v2.x
 
 *   **Mainline Linux kernel 6.18.**
 *   **Built-in Wi-Fi works** (about 220/260 Mbit/s down/up measured on

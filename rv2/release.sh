@@ -23,13 +23,15 @@ for a in "$@"; do
 done
 run() { if [ "$dry" = 1 ]; then echo "  DRY $*"; else "$@"; fi; }
 version="$(rv2_version)"
+# never pop a GUI password prompt (ksshaskpass); GitHub auth goes through gh
+export GIT_ASKPASS= SSH_ASKPASS=
 branch="$(git branch --show-current)"
 
 echo "== 1/6 preflight ($version)"
 command -v gh >/dev/null || die "gh not installed"
 gh auth status >/dev/null 2>&1 || die "gh not logged in"
 [ -z "$(git status --porcelain --untracked-files=no)" ] || die "uncommitted changes: commit first"
-git fetch -q origin "$branch" 2>/dev/null || [ "$dry" = 1 ] || die "origin/$branch does not exist: push the branch first"
+git fetch -q origin "+refs/heads/$branch:refs/remotes/origin/$branch" 2>/dev/null || [ "$dry" = 1 ] || die "origin/$branch does not exist: push the branch first"
 if ! git rev-parse -q --verify "origin/$branch" >/dev/null || [ "$(git rev-parse HEAD)" != "$(git rev-parse "origin/$branch")" ]; then
 	[ "$dry" = 1 ] && echo "  DRY (would stop here: HEAD is not pushed to origin/$branch)" || die "HEAD is not pushed to origin/$branch"
 fi

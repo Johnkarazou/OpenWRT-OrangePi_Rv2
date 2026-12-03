@@ -58,4 +58,5 @@ if [ "${RV2_ALL_PACKAGES:-0}" = 1 ]; then
 	[ "$(ls "$RV2_BIN"/packages/kernel-*.apk)" = "$kern" ] || die "the kernel package changed in the package pass (kmods would not match the images)"
 	ok "all packages: $(find bin/packages "$RV2_BIN/packages" -name '*.apk' | wc -l) apk, kernel unchanged"
 fi
-ok "build finished: $(ls "$RV2_BIN"/*sdcard.img.gz 2>/dev/null | wc -l) sdcard image(s) in bin/targets/${RV2_TARGET}"
+make -j1 checksum
+ok "build finished: $(ls "$RV2_BIN"/*-sdcard-*.img.gz 2>/dev/null | wc -l) sdcard image(s) in bin/targets/${RV2_TARGET}"

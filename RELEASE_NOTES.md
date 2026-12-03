@@ -1,94 +1,98 @@
-# OpenWrt v2.0.0 for Orange Pi RV2 — mainline kernel (testing)
+# OpenWrt v2.0.0 for Orange Pi RV2 — mainline kernel
 
-The first build of this firmware on the **mainline Linux kernel (6.18)** and
-the upstream-bound `spacemit/k1` OpenWrt target, instead of the vendor `ky`
-tree with kernel 6.6. **This is a pre-release for testing.** The v1.0.x line
-(branch `25.12`) stays the stable release.
+A stable pre-release of OpenWrt for the **Orange Pi RV2**, built on the
+**mainline Linux kernel (6.18)**. I am working on this firmware to help bring
+the Orange Pi RV2 into official OpenWrt. It replaces the v1.0.x line.
 
-### 🌟 What's New in this Release
+Please report problems in
+[Issues](https://github.com/Johnkarazou/OpenWRT-OrangePi_Rv2/issues).
 
-*   **Mainline kernel 6.18, `spacemit/k1` target:**
-    Built on the SpacemiT K1 support that is on its way into official OpenWrt
-    ([openwrt/openwrt#23231](https://github.com/openwrt/openwrt/pull/23231)).
-*   **Wi-Fi works (first time on this firmware):**
-    The onboard AP6256 (BCM43456) runs on 5 GHz VHT80 at about 220/260 Mbit/s
-    down/up. This needs SpacemiT's SD/SDIO fixes, backported here until they
-    are merged upstream.
-*   **Wi-Fi NVRAM is downloaded on first internet access:**
-    The board's Wi-Fi calibration file has no redistribution licence, so it is
-    not in the image. The first time the router gets internet (WAN up), it
-    downloads the file from Orange Pi's own GitHub repository, checks its
-    sha256 and reloads the Wi-Fi chip, with no reboot and without dropping the
-    internet. If the chip still does not appear, it reboots **once** (never
-    more). Then go to **Network → Wireless**, set your network and enable it.
-    The file is kept across sysupgrades. No internet on WAN = no Wi-Fi yet.
-*   **One image per card size**, from 512 MiB up to "32 GB card", plus a
-    FULLSIZE image that grows to the whole card (read the warning below).
-*   **GitHub-integrated Attended Sysupgrade:**
-    The update check looks at this repository's releases and only offers
-    releases of the same line (v2.x on this image), compared by version number.
+> **Disclaimer:** this firmware is provided as is, without any warranty. You
+> flash it at your own risk: I am not responsible for any damage, data loss or
+> bricked devices. Keep a backup of your settings and of your SD card before
+> flashing.
 
-### ⚠️ Known limitations
+### What's New
 
-*   **Ports:** WAN = `eth0`, LAN = `eth1`, as on v1.0.x (no recabling).
-*   **Different target than v1.0.x:** a v1.0.x sysupgrade image does not fit
-    this firmware and vice versa. Moving between the two lines means flashing
-    the SD card again (settings are not carried over).
-*   **Packages:** install extra software from LuCI (**System → Software**)
-    or with `apk update && apk add <package>`. The feed is hosted at
-    [gitlab.com/johnkarazou/openwrt-rv2-packages](https://gitlab.com/johnkarazou/openwrt-rv2-packages).
+*   **Mainline Linux kernel 6.18.**
+*   **Built-in Wi-Fi works** (about 220/260 Mbit/s down/up measured on
+    5 GHz).
+*   **Install any extra software from the web interface:** more than 5,000
+    packages (VPN, ad blocking, SQM, USB drivers, ...) under
+    **System → Software**.
+*   **Update notifications:** the web interface tells you when a newer v2.x
+    release is out.
+*   **One image per SD card size,** plus one that uses the whole card.
 
-### 📦 Which Image Should I Download?
+### Which Image Should I Download?
 
-#### 1. Size
+Pick the SD card image that matches your card. If you are not sure, take
+**`rootfs-2gb`**.
 
-| SD card image (`*-erofs-sdcard-<size>.img.gz`) | Boot | Root | Card needed |
-|---|---|---|---|
-| `rootfs-512mb` | 128 MiB | 512 MiB | 1 GB or bigger |
-| `rootfs-1gb` | 128 MiB | 1024 MiB | 2 GB or bigger |
-| `rootfs-2gb` (recommended) | 128 MiB | 2048 MiB | 4 GB or bigger |
-| `for-8gb-card` | 128 MiB | 7168 MiB | 8 GB or bigger |
-| `for-16gb-card` | 128 MiB | 14336 MiB | 16 GB or bigger |
-| `for-32gb-card` | 128 MiB | 28672 MiB | 32 GB or bigger |
-| `FULLSIZE-autoresize` | 128 MiB | **the whole card** | any (see the warning) |
+| File name ends with | Space for settings and software | Card needed |
+|---|---|---|
+| `sdcard-rootfs-512mb.img.gz` | 512 MB | 1 GB or bigger |
+| `sdcard-rootfs-1gb.img.gz` | 1 GB | 2 GB or bigger |
+| `sdcard-rootfs-2gb.img.gz` (recommended) | 2 GB | 4 GB or bigger |
+| `sdcard-for-8gb-card.img.gz` | 7 GB | 8 GB or bigger |
+| `sdcard-for-16gb-card.img.gz` | 14 GB | 16 GB or bigger |
+| `sdcard-for-32gb-card.img.gz` | 28 GB | 32 GB or bigger |
+| `sdcard-FULLSIZE-autoresize.img.gz` | the whole card | any (read the warning) |
 
-The `for-*-card` sizes are smaller than the number on the card on purpose:
-a card sold as "32 GB" holds about 29 GiB, so the image leaves room for the
-smallest card of each class.
+A card sold as "32 GB" really holds about 29 GB, so the card images leave
+some room on purpose.
 
-> ### ⚠️⚠️ WARNING: `FULLSIZE-autoresize` ⚠️⚠️
-> * On the first boot it **grows the root partition to the end of the card**.
->   Anything stored on the card after the image is **destroyed**.
-> * **Every sysupgrade of a FULLSIZE install writes the whole image and does
->   NOT keep your settings**, even with "Keep settings" ticked. Before every
->   upgrade: **System → Backup / Flash Firmware → Generate archive**; after
->   it: **Restore backup**.
-> * If you are not sure, take `rootfs-2gb`.
+> ### WARNING: `FULLSIZE-autoresize`
+> * On the first start it grows to fill the **whole card**. Anything else on
+>   the card is **erased**.
+> * **Updating a FULLSIZE install does NOT keep your settings**, even with
+>   "Keep settings" ticked. Before every update: **System → Backup / Flash
+>   Firmware → Generate archive**. After it: **Restore backup**.
+> * If you are not sure, take `rootfs-2gb` instead.
 
-**Keeping settings on upgrade:** upgrading to the **same size** image keeps
-your settings (tested on the maintainer's router). Switching to a **different
-size** rewrites the whole card and the settings are **not** kept: back up
-first (System → Backup / Flash Firmware → Generate archive) and restore after.
+Other files: `emmc.img.gz` installs to the board's eMMC instead of an SD
+card. `other.img.gz` and `initramfs.itb` are for advanced users.
 
-#### 2. Image type
-*   **`*-erofs-sdcard-<size>.img.gz`:** write it to an SD card (balenaEtcher, Rufus or
-    `dd`). This is the one for most people.
-*   **`*-erofs-emmc.img.gz`:** for installing to the board's eMMC (`rootfs-2gb` layout).
-*   **`*-erofs-other.img.gz`:** for other boot media (e.g. NVMe/USB), advanced.
-*   **`*-initramfs.itb`:** RAM-only image for testing or recovery; nothing is
-    written to storage.
+### First Setup
 
-### ⚙️ Upgrade Instructions
+1. Write the image to the SD card with
+   [balenaEtcher](https://etcher.balena.io/), Rufus or `dd`.
+2. Put the card in the board and power it on.
+3. Plug the internet cable into **`eth0`** (WAN) and your computer into
+   **`eth1`** (LAN).
+4. Open **http://192.168.1.1**, log in as `root` with an empty password and
+   set a password.
+5. **Wi-Fi:** wait until the router has internet once (see below), then go to
+   **Network → Wireless**, set up your network and enable it.
 
-**Within the v2.x line:**
+### About Wi-Fi
+
+The Wi-Fi chip needs a small calibration file from Orange Pi that we are not
+allowed to include in the image. The router downloads it **by itself** the
+first time it has internet, and Wi-Fi appears a few seconds later (in rare
+cases the router restarts once). No internet yet = no Wi-Fi yet. The file is
+kept when you update.
+
+### Updating
+
+**From another v2.x release:**
 1. Download the new image of the **same size** you installed (for example
-   `*-erofs-sdcard-rootfs-2gb.img.gz` again). A different size, or a
-   FULLSIZE install, does **not** keep your settings (see above).
-2. Log into LuCI → **System → Backup / Flash Firmware**.
-3. Upload the file under **Flash new firmware image**, keep
-   **"Keep settings and retain the current configuration"** checked.
-4. Click **Flash image...** and wait for the reboot.
+   `sdcard-rootfs-2gb.img.gz` again).
+2. **System → Backup / Flash Firmware → Flash new firmware image**, keep
+   **"Keep settings"** ticked, upload the file and confirm.
+3. Wait for the restart. Your settings stay.
 
-**From v1.0.x:** flash the SD card again with the sdcard image.
+A **different size**, or a **FULLSIZE** install, does **not** keep your
+settings: make a backup first (**Generate archive**) and restore it after.
 
-*Remember to download the `sha256sums` file and verify your downloads before flashing!*
+**From v1.0.x:** the update button cannot move you to v2.x. Write the new
+image to the SD card instead and set the router up again.
+
+### Good to Know
+
+*   Ports: **`eth0` = internet (WAN)**, **`eth1` = local network (LAN)**, the
+    same as v1.0.x.
+*   Kernel modules (drivers) in **System → Software** only work on this exact
+    release; after updating, install them again from the new list.
+
+*Download `sha256sums` too and check your files before flashing.*

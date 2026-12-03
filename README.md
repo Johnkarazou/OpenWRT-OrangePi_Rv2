@@ -5,9 +5,13 @@ kernel (6.18) with the `spacemit/k1` target that is being upstreamed to
 OpenWrt ([openwrt/openwrt#23231](https://github.com/openwrt/openwrt/pull/23231)).
 GPL-2.0, as upstream.
 
-> The stable line is branch **`25.12`** (vendor `ky` target, kernel 6.6,
-> releases v1.0.x). This branch releases **v2.x** as GitHub *pre-releases*
-> while it is being tested.
+> **Disclaimer:** this firmware is provided as is, without any warranty. You
+> flash it at your own risk: I am not responsible for any damage, data loss or
+> bricked devices. Keep a backup of your settings and of your SD card before
+> flashing.
+
+This branch (v2.x, mainline kernel) replaces the v1.0.x line (branch `25.12`).
+I am working on it to help bring the Orange Pi RV2 into official OpenWrt.
 
 ## Download
 

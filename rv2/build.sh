@@ -5,9 +5,11 @@
 # The sdcard image is renamed to *-erofs-sdcard-<size-label>.img.gz.
 # FULLSIZE-autoresize adds rv2-resize-rootfs. For a release use
 # rv2/build-release.sh.
-# RV2_ALL_PACKAGES=1 also builds every package and kernel module as an
-# installable package for the feeds (CONFIG_ALL*, failed packages are
-# skipped with IGNORE_ERRORS=m); the image contents do not change.
+# Every build selects all kernel modules as packages (CONFIG_ALL_KMODS),
+# so every image size has the SAME kernel (vermagic) and every kmod in the
+# feed installs on every image. RV2_ALL_PACKAGES=1 then runs a second pass
+# (make -k package/compile, CONFIG_ALL) that builds every userspace package
+# for the feeds and skips the ones that fail; images are not touched.
 # Run rv2/prepare.sh first. Refuses to build with a files/ overlay present
 # (public images must not carry anyone's personal configuration).
 
@@ -26,7 +28,7 @@ version="$(rv2_version)"
 	cat "$defconfig"; echo; rv2_version_config
 	echo "CONFIG_TARGET_ROOTFS_PARTSIZE=$mib"
 	[ "$size" = FULLSIZE-autoresize ] && echo "CONFIG_PACKAGE_rv2-resize-rootfs=y"
-	[ "${RV2_ALL_PACKAGES:-0}" = 1 ] && printf '%s\n' CONFIG_ALL=y CONFIG_ALL_KMODS=y CONFIG_ALL_NONSHARED=y
+	echo "CONFIG_ALL_KMODS=y"
 	true
 } > .config
 make defconfig >/dev/null
@@ -36,19 +38,24 @@ make defconfig >/dev/null
 [ "$(rv2_config_value CONFIG_TARGET_ROOTFS_PARTSIZE)" = "$mib" ] || die ".config ROOTFS_PARTSIZE is not $mib after defconfig"
 ok "config: $profile, $size (rootfs $mib MiB), $version"
 
-if [ "${RV2_ALL_PACKAGES:-0}" = 1 ]; then
-	[ "$(rv2_config_value CONFIG_ALL)" = y ] || die "CONFIG_ALL did not stick after defconfig"
-	ok "all packages: on"
-	make -j"$jobs" download IGNORE_ERRORS=m
-	make -j"$jobs" world IGNORE_ERRORS=m
-else
-	make -j"$jobs" download
-	make -j"$jobs" world
-fi
+make -j"$jobs" download IGNORE_ERRORS=m
+make -j"$jobs" world IGNORE_ERRORS=m
 
 rev="$(rv2_build_rev)"
 src="$RV2_BIN/openwrt-$version-$rev-spacemit-k1-generic-erofs-sdcard.img.gz"
 [ -f "$src" ] || die "missing $src"
 mv -f "$src" "$RV2_BIN/openwrt-$version-$rev-spacemit-k1-generic-erofs-sdcard-$size.img.gz"
 ok "sdcard image: $(basename "$RV2_BIN/openwrt-$version-$rev-spacemit-k1-generic-erofs-sdcard-$size.img.gz")"
+
+if [ "${RV2_ALL_PACKAGES:-0}" = 1 ]; then
+	kern="$(ls "$RV2_BIN"/packages/kernel-*.apk)"
+	printf '%s\n' CONFIG_ALL=y CONFIG_ALL_NONSHARED=y >> .config
+	make defconfig >/dev/null
+	[ "$(rv2_config_value CONFIG_ALL)" = y ] || die "CONFIG_ALL did not stick after defconfig"
+	make -j"$jobs" -k download IGNORE_ERRORS=m || true
+	make -j"$jobs" -k package/compile IGNORE_ERRORS=m || true
+	make -j1 package/index
+	[ "$(ls "$RV2_BIN"/packages/kernel-*.apk)" = "$kern" ] || die "the kernel package changed in the package pass (kmods would not match the images)"
+	ok "all packages: $(find bin/packages "$RV2_BIN/packages" -name '*.apk' | wc -l) apk, kernel unchanged"
+fi
 ok "build finished: $(ls "$RV2_BIN"/*sdcard.img.gz 2>/dev/null | wc -l) sdcard image(s) in bin/targets/${RV2_TARGET}"

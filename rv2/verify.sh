@@ -154,6 +154,7 @@ EOF
 
 	[ -s "$R/lib/apk/db/installed" ] || die "$variant: no /lib/apk/db/installed in the image"
 	sed -n 's/^P://p' "$R/lib/apk/db/installed" | sort > "$work/pkgs-$variant"
+	sed -n '/^P:kernel$/{n;s/^V://p}' "$R/lib/apk/db/installed" > "$work/kernel-$variant"
 
 	sizes="$(tr '\n' ' ' < "$work/sizes")"
 	[ "$sizes" = "bootfs 128 rootfs $mib " ] || die "$variant: GPT has '$sizes', expected bootfs 128 rootfs $mib MiB"
@@ -191,6 +192,11 @@ for e in $RV2_SIZES; do
 		cmp -s "$ref" "$work/pkgs-$v" || die "$v image packages differ from rootfs-512mb: $(diff "$ref" "$work/pkgs-$v" | grep '^[<>]' | head -5 | tr '\n' ' ')"
 	fi
 done
+for e in $RV2_SIZES; do
+	cmp -s "$work/kernel-rootfs-512mb" "$work/kernel-${e%%:*}" || die "${e%%:*} has kernel $(cat "$work/kernel-${e%%:*}"), rootfs-512mb has $(cat "$work/kernel-rootfs-512mb"): kmods would not fit every image"
+done
+grep -q -F "kernel-$(cat "$work/kernel-rootfs-512mb")" <(ls "$RV2_BIN/packages") || die "feed kernel package does not match the images' kernel $(cat "$work/kernel-rootfs-512mb")"
+ok "same kernel in every image and in the feed: $(cat "$work/kernel-rootfs-512mb")"
 ok "all images hold the same $(wc -l < "$ref") packages (FULLSIZE: + rv2-resize-rootfs, sfdisk and its libraries)"
 
 # 5. release notes
